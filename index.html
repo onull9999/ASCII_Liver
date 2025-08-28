@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<title>ASCII LIVER</title>
+<style>
+  body { font-family: monospace; background: #000; color: #fff; }
+  #ascii { white-space: pre; line-height: 6px; }
+  #controls { margin-top: 10px; }
+  button {
+    background: #444;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    cursor: pointer;
+    margin-left: 10px;
+  }
+  button:hover {
+    background: #666;
+  }
+</style>
+</head>
+<body>
+<h1>カメラを使用</h1>
+<video id="video" width="320" height="240" autoplay playsinline style="display:none;"></video>
+<div id="ascii"></div>
+<div id="controls">
+  <label for="fpsRange">FPS:</label>
+  <input type="range" id="fpsRange" min="1" max="30" value="10" />
+  <span id="fpsValue">10</span>
+  <button id="flipButton">左右反転: OFF</button>
+</div>
+
+<script>
+const video = document.getElementById('video');
+const asciiDiv = document.getElementById('ascii');
+const fpsRange = document.getElementById('fpsRange');
+const fpsValue = document.getElementById('fpsValue');
+const flipButton = document.getElementById('flipButton');
+
+let fps = parseInt(fpsRange.value);
+let intervalId = null;
+let isFlipped = false; // 反転状態を追跡
+
+// grad
+const ASCII_CHARS = "@%#*+=-:. ";
+
+// camera on
+navigator.mediaDevices.getUserMedia({ video: true })
+  .then(stream => {
+    video.srcObject = stream;
+  })
+  .catch(err => {
+    alert('カメラにアクセスできません: ' + err);
+  });
+
+// fps cntrl
+fpsRange.addEventListener('input', () => {
+  fps = parseInt(fpsRange.value);
+  fpsValue.textContent = fps;
+  if (intervalId) {
+    clearInterval(intervalId);
+    startProcessing();
+  }
+});
+
+// 反転ボタンの処理
+flipButton.addEventListener('click', () => {
+  isFlipped = !isFlipped;
+  flipButton.textContent = `左右反転: ${isFlipped ? 'ON' : 'OFF'}`;
+});
+
+// convert
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d');
+
+function processFrame() {
+  const width = 80;  // d
+  const height = 60; // d
+  canvas.width = width;
+  canvas.height = height;
+
+  // 反転処理
+  if (isFlipped) {
+    ctx.translate(width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, width, height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // 変換をリセット
+  } else {
+    ctx.drawImage(video, 0, 0, width, height);
+  }
+  
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const pixels = imageData.data;
+
+  let asciiImage = '';
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 4;
+      const r = pixels[index];
+      const g = pixels[index + 1];
+      const b = pixels[index + 2];
+      const brightness = (r + g + b) / 3;
+      const charIndex = Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+      asciiImage += ASCII_CHARS[charIndex];
+    }
+    asciiImage += '\n';
+  }
+
+  asciiDiv.textContent = asciiImage;
+}
+
+// roop
+function startProcessing() {
+  if (intervalId) clearInterval(intervalId);
+  intervalId = setInterval(processFrame, 1000 / fps);
+}
+
+startProcessing();
+</script>
+</body>
+</html>
